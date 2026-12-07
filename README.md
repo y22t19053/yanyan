@@ -1,5 +1,22 @@
 # 验言 · 话术解剖器
 
+
+> **Two-tier conversational manipulation & rhetoric structure analyzer (Python `stdlib`, zero dependencies).**
+
+### English Overview
+
+**`yanyan` (验言)** audits dialogue transcripts for **manipulative rhetoric structure** rather than subjective belief claims. Whether analyzing a fortune-telling session (`--track mingli`) or a pig-butchering romance/investment scam (`--track shazhupan`, built from public police case corpora), manipulative scripts share structural fingerprints that can be scored deterministically before invoking an LLM:
+
+1. **Layer 1 — Deterministic 6-Axis Scanner (`scan.py`, 0 deps):** Scores **Barnum vagueness** (unanchored universal statements), **Actionability** (concrete dates/numbers), **Fear-to-Cure chains** (threat → paid remedy → dependency), **Isolation cues** (*"don't tell your family"*, off-platform migration), **Cold-reading echoes**, and **Track-specific contradictions** (e.g. claiming to be active-duty military while pitching insider crypto/metals channels).
+2. **Layer 2 — Context-Aware LLM Judge (`judge.py`, Ollama or any OpenAI-compatible API):** Resolves context-sensitive edge cases, generates a plain-language verdict, and outputs **3 concrete counter-questions** the user can ask back immediately.
+- **False-positive redline:** Regression tests (`tests/test_scan.py`) enforce zero triggers on clean family financial/mortgage conversations (`gold/shazhupan/clean_chat.txt`).
+
+```bash
+python scan.py examples/shazhupan/demo_chat.txt --track shazhupan --json out.json
+python judge.py examples/shazhupan/demo_chat.txt --track shazhupan --backend openai --base-url https://api.x.ai/v1
+```
+
+---
 > 看一段对话里，**是不是有人在用话术操控你**。
 > 不判断占卜灵不灵、投资赚不赚钱，只判断**话术结构**——因为话术是可以结构化判别的，对错不是。
 
