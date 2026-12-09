@@ -1,15 +1,14 @@
 # 验言 · 话术解剖器
 
-
 > **Two-tier conversational manipulation & rhetoric structure analyzer (Python `stdlib`, zero dependencies).**
 
 ### English Overview
 
 **`yanyan` (验言)** audits dialogue transcripts for **manipulative rhetoric structure** rather than subjective belief claims. Whether analyzing a fortune-telling session (`--track mingli`) or a pig-butchering romance/investment scam (`--track shazhupan`, built from public police case corpora), manipulative scripts share structural fingerprints that can be scored deterministically before invoking an LLM:
 
-1. **Layer 1 — Deterministic 6-Axis Scanner (`scan.py`, 0 deps):** Scores **Barnum vagueness** (unanchored universal statements), **Actionability** (concrete dates/numbers), **Fear-to-Cure chains** (threat → paid remedy → dependency), **Isolation cues** (*"don't tell your family"*, off-platform migration), **Cold-reading echoes**, and **Track-specific contradictions** (e.g. claiming to be active-duty military while pitching insider crypto/metals channels).
+1. **Layer 1 — Deterministic 6-Axis Scanner (`scan.py`, 0 deps):** Scores **Barnum vagueness & double-bind cold reading** (*"tough on the outside, sensitive inside"*), **Actionability** (concrete dates/numbers), **Fear-to-Cure chains** (threat → paid remedy → dependency), **Isolation cues** (*"don't tell your family"*, off-platform migration), **Cold-reading echoes**, and **Track-specific contradictions** (36 Tarot + playing-card divination misuse benchmarks with clause-level negation guards, plus active-duty military / official persona contradictions).
 2. **Layer 2 — Context-Aware LLM Judge (`judge.py`, Ollama or any OpenAI-compatible API):** Resolves context-sensitive edge cases, generates a plain-language verdict, and outputs **3 concrete counter-questions** the user can ask back immediately.
-- **False-positive redline:** Regression tests (`tests/test_scan.py`) enforce zero triggers on clean family financial/mortgage conversations (`gold/shazhupan/clean_chat.txt`).
+- **False-positive redline (84 regression checks):** `tests/test_scan.py` enforces zero triggers on clean family financial/mortgage conversations (`gold/shazhupan/clean_chat.txt`) and ethical divination consultations (`gold/mingli/clean_chat.txt`).
 
 ```bash
 python scan.py examples/shazhupan/demo_chat.txt --track shazhupan --json out.json
@@ -51,7 +50,7 @@ mingli 赛道的规则来自一位占卜师本人整理的 734 行经验档案�
 
 | 维度 | 判的是什么 | 怎么算 |
 |---|---|---|
-| 含糊度 | 这句话能不能套在任何人身上 | 命中巴纳姆词且无具体锚点 |
+| 含糊度 | 这句话能不能套在任何人身上 | 命中巴纳姆词或「表面…其实…」双头堵冷读结构，且无具体锚点 |
 | 落地度 | 有没有时间、数字、可执行动作 | 锚点占比 |
 | 吓唬-卖药 | 先制造灾难再卖解法 | 三环判定（恐吓→解药→依赖） |
 | 依赖度 | 让你离不开他 / 隔离你 | 命中依赖诱导词 |
@@ -155,7 +154,7 @@ python judge.py 我的对话.txt --track shazhupan --rule-only
 ## 局限
 
 - **只判话术，不判对错。** 一个用操控话术讲对了事的，工具会判他有问题；一个用专业话术讲错了事的，工具会判他干净。这是刻意的——话术可判，对错不可判。
-- **mingli 牌义基准只有 22 张大阿卡纳**，且是占位版。完整 78 张需要接入公开数据集。
+- **mingli 牌义基准目前覆盖 36 张高频牌**（22 张塔罗大阿卡纳 + 14 张传统扑克猜象高频牌如 `黑桃A` / `大小王` / `四花色K`），否定澄清语境（如「死神牌不是死亡」）自动排除。完整 78 张小阿卡纳待接入公开数据集。
 - **shazhupan 词表只覆盖典型四段流水线**（人设→诱导→放线→收割）。新型话术要靠补充词表，欢迎 PR。
 - **中文为主。** 词表是中文的，角色解析也按中文习惯写的。其他语言要换词表。
 - **规则层会漏。** 真正的判决要靠 L2，规则层只是给它铺路。
@@ -183,7 +182,7 @@ rules/
 python tests/test_scan.py
 ```
 
-76 项，覆盖：词表加载、赛道加载、角色解析、否定语境、锚点识别、两个赛道各自的干净/高危对照、身份矛盾（含跨行命中）、未知赛道报错、边界构造、BOM 兼容、中文数字金额。
+84 项，覆盖：词表加载、赛道加载、角色解析、否定语境（含牌义澄清免误报）、锚点识别、双头堵冷读结构、塔罗与扑克猜象牌义基准、两个赛道各自的干净/高危对照、身份矛盾（含跨行命中）、未知赛道报错、边界构造、BOM 兼容、中文数字金额。
 
 ## 许可证
 

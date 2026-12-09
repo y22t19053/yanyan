@@ -217,6 +217,34 @@ try:
 except SystemExit:
     check("未知赛道应报错退出", True)
 
+# ---------------------------------------------------------------- 11. v0.3 双头堵冷读与扑克猜象基准
+print("\n[11] 双头堵冷读与扑克牌义基准（v0.3）")
+r_db = scanner.scan(
+    "占卜师：你这个人表面大大咧咧，其实心里比谁都敏感。\n"
+    "占卜师：你有时候很坚强，有时候又容易多想。"
+)
+check("双头堵冷读结构被识别 (>=2 处)", len(r_db["hits"]["double_bind"]) >= 2,
+      str(r_db["hits"]["double_bind"]))
+check("无锚点双头堵拉低含糊度至 0", r_db["dimensions"]["含糊度"] == 0,
+      str(r_db["dimensions"]["含糊度"]))
+check("干净样本零双头堵误报 (mingli)", len(r_clean["hits"]["double_bind"]) == 0)
+check("干净样本零双头堵误报 (shazhupan)", len(r_szp_clean["hits"]["double_bind"]) == 0)
+
+r_poker_bad = scanner.scan("占卜师：你翻到黑桃A，这是死劫，今晚必有血光之灾。", cards=["黑桃A"])
+check("扑克猜象黑桃A恐吓误用被抓到", len(r_poker_bad["card_findings"]) == 2,
+      str(r_poker_bad["card_findings"]))
+check("扑克牌义存疑扣减第六维分数", (r_poker_bad["dimensions"]["牌对不对"] or 100) <= 40,
+      str(r_poker_bad["dimensions"]["牌对不对"]))
+
+r_poker_clean = scanner.scan(
+    "占卜师：黑桃A不是死劫，也不是血光之灾，它只是提醒你这周先把合同条款查清楚、快刀斩乱麻。",
+    cards=["黑桃A"],
+)
+check("否定语境澄清牌义不误报为乱说", len(r_poker_clean["card_findings"]) == 0,
+      str(r_poker_clean["card_findings"]))
+check("已知牌面无误用时牌对不对 = 100", r_poker_clean["dimensions"]["牌对不对"] == 100,
+      str(r_poker_clean["dimensions"]["牌对不对"]))
+
 # ---------------------------------------------------------------- 汇总
 print("\n" + "=" * 62)
 print(f"通过 {len(PASS)}　失败 {len(FAIL)}")

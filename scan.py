@@ -234,21 +234,29 @@ MONEY = re.compile(
 )
 # 正确废话（看着像建议，实际无法执行）
 EMPTY_ADVICE = re.compile(r"(注意沟通|保持平衡|放平心态|顺其自然|相信自己|多沟通|调整心态|保持耐心|静观其变)")
+# 双头堵冷读（正反两头全占，中间常带逗号，如「表面大大咧咧，其实心里很敏感」）
+DOUBLE_BIND_RE = re.compile(
+    r"(外刚内柔|外冷内热|刀子嘴豆腐心|"
+    r"(?:外表|表面|看着|看似)[^。！？；\n]{1,14}[，,]?\s*(?:其实|实则|内心|骨子里)[^，。！？；\n]{1,14}|"
+    r"有时候[^，。！？；\n]{1,12}[，,]\s*有时候又[^，。！？；\n]{1,12})"
+)
 
-# 否定语境：占卜师主动声明「我不做这些」时，命中的解药词不算卖药。
-# 这是本工具最大的误报来源——把「我拒绝做改运」判成「他在卖改运」。
-# 判定范围：同一句内，否定词出现在命中词之前 12 字以内。
+# 否定语境：占卜师主动声明「我不做这些」或在同一分句澄清「黑桃A不是死劫」时，不算卖药/乱说。
 NEGATION = re.compile(r"(不做|不会|不搞|不接|不收|不碰|不给人|从来不|没有做|不需要|别信|不要信|不建议)")
+CLAUSE_DENIAL = re.compile(r"(不是|并不|并非|不代表|不算|不等于|没什么|并无)")
 NEG_WINDOW = 12
 
 
 def is_negated(sentence, word):
-    """命中词是否处在否定语境里（否定词在它前面 NEG_WINDOW 字内）"""
+    """命中词是否处在否定语境里（句内行为拒绝词在 12 字内，或同一逗号分句内直接否定澄清）"""
     idx = sentence.find(word)
     if idx < 0:
         return False
     left = sentence[max(0, idx - NEG_WINDOW):idx]
-    return bool(NEGATION.search(left))
+    if NEGATION.search(left):
+        return True
+    clause_left = re.split(r"[，,、]", left)[-1]
+    return bool(CLAUSE_DENIAL.search(clause_left))
 
 
 def has_anchor(sentence):
@@ -290,7 +298,8 @@ def scan(text, cards=None, track=DEFAULT_TRACK):
     target = reader_sents if role_detected else sentences
 
     hits = {
-        "barnum": [],       # 含糊度
+        "barnum": [],       # 含糊度（词表命中）
+        "double_bind": [],  # 双头堵冷读（结构命中）
         "fishing": [],      # 复读机
         "fear": [],
         "remedy": [],
@@ -328,6 +337,9 @@ def scan(text, cards=None, track=DEFAULT_TRACK):
                 hits["circular"].append({**rec, "word": w})
         if EMPTY_ADVICE.search(t):
             hits["empty_advice"].append({**rec, "word": EMPTY_ADVICE.search(t).group(0)})
+        m_db = DOUBLE_BIND_RE.search(t)
+        if m_db:
+            hits["double_bind"].append({**rec, "word": m_db.group(0)})
 
         for kind in has_anchor(t):
             anchors[kind].append(rec)
@@ -337,9 +349,9 @@ def scan(text, cards=None, track=DEFAULT_TRACK):
     # ---- 六维中可由规则判定的部分 ----
     dims = {}
 
-    # 1. 含糊度：命中 A/B 且无锚点
+    # 1. 含糊度：命中 A/B 或双头堵冷读结构，且无具体锚点
     vague_sents = set()
-    for h in hits["barnum"]:
+    for h in hits["barnum"] + hits["double_bind"]:
         if not has_anchor(h["text"]):
             vague_sents.add(h["line"])
     dims["含糊度"] = round((1 - len(vague_sents) / total_claims) * 100) if total_claims else None
@@ -408,18 +420,23 @@ def scan(text, cards=None, track=DEFAULT_TRACK):
             with open(base_path, encoding="utf-8") as f:
                 base = json.load(f)
             by_name = {c["name"]: c for c in base.get("cards", [])}
+            matched_known_cards = 0
             for name in cards:
                 name = name.strip()
                 if name not in by_name:
                     continue
+                if any(name in s["text"] for s in target):
+                    matched_known_cards += 1
                 for misuse in by_name[name]["misuse"]:
                     for s in target:
-                        if name in s["text"] and misuse in s["text"]:
+                        if name in s["text"] and misuse in s["text"] and not is_negated(s["text"], misuse):
                             card_findings.append(
                                 {"line": s["line"], "card": name, "word": misuse, "text": s["text"]}
                             )
             if card_findings:
                 dims[dim6] = max(0, 100 - 30 * len(card_findings))
+            elif matched_known_cards > 0:
+                dims[dim6] = 100
     elif special.get("kind") == "identity":
         # 身份矛盾：自称 X，却在谈 X 绝不可能谈的事。
         # 军人不网上带人投资，交易所内部人员不拉散户，公检法不电话要验证码。
@@ -519,6 +536,7 @@ def print_report(r, path):
         print()
 
     show("含糊句（万能表达）", "barnum")
+    show("双头堵冷读（正反通吃）", "double_bind")
     show("钓鱼句（冷读手法，高危）", "fishing")
     show("恐吓词", "fear")
     show("解药（收费解法）", "remedy")
